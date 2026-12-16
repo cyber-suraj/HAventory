@@ -106,8 +106,10 @@ removing: [`docs/installing.md`](docs/installing.md).
 
 1. **Open HAventory from the sidebar.** Setup adds the entry unless you turned it off.
 2. **Build a few locations.** In the location tree, choose **New location…**. To tie a tree
-   to a Home Assistant area, open ⋮ → **Organize…** → Locations and pick the area. A
-   location missing while you add an item can be made from the item's **Location** field:
+   to a Home Assistant area, open ⋮ → **Organize…** → Locations and pick the area. Moving
+   a top-level location under another tree previews the area it leaves and the area it
+   inherits, if any, before you save. A location missing while you add an item can be
+   made from the item's **Location** field:
    the **+** beside an area or a location creates one inside it and files the item there.
    An item does not need a location: pick an area in the same field, or **Place item here**
    under **New location…** for an area nothing is in yet, and the item stands directly in that

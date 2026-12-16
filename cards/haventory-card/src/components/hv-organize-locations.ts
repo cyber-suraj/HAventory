@@ -12,7 +12,7 @@ import { searchBox } from '../ui/filter-chrome';
 import { LocationPicker } from '../ui/location-picker';
 import { icon } from '../ui/icons';
 import { counted } from '../ui/plural';
-import { AREAS_NOT_LOADED, areaChangePreview, areaNameById } from '../ui/area';
+import { AREAS_NOT_LOADED, areaChangePreview, areaNameById, effectiveAreaIdForLocation } from '../ui/area';
 import type { AreaChangePreview } from '../ui/area';
 import { renderAreaChip } from '../ui/location-path';
 import { countLocations } from '../store/location-tree';
@@ -125,7 +125,12 @@ export class HVOrganizeLocations extends LitElement {
     // A touched native select stops following its options' `selected`, so an
     // area chosen in the parent tree is written to the live element.
     const areaSelect = this._areaSelect;
-    if (areaSelect) areaSelect.value = this._locArea ?? '';
+    if (areaSelect) {
+      const editing = this._editingLocation;
+      const node =
+        editing && editing !== 'new' ? this._findNode(this.st?.locationTreeCache ?? [], editing) : null;
+      areaSelect.value = this._inheritsAfterMove(node) ? '' : (this._locArea ?? '');
+    }
   }
 
   private _findNode(nodes: LocationTreeNode[], id: string): LocationTreeNode | null {
@@ -135,6 +140,15 @@ export class HVOrganizeLocations extends LitElement {
       if (deeper) return deeper;
     }
     return null;
+  }
+
+  private _inheritsAfterMove(node: LocationTreeNode | null): boolean {
+    return (
+      this._locParent !== null &&
+      node?.parent_id === null &&
+      node.area_id != null &&
+      (this._locArea === null || this._locArea === node.area_id)
+    );
   }
 
   private _startLocationEdit(id: string | 'new') {
@@ -167,7 +181,9 @@ export class HVOrganizeLocations extends LitElement {
           name,
           // Only a changed area is sent: the backend refuses one Home Assistant no
           // longer has, so re-sending a removed area would refuse a plain rename.
-          ...(node && (node.area_id ?? null) === this._locArea ? {} : { areaId: this._locArea }),
+          ...((node && (node.area_id ?? null) === this._locArea) || this._inheritsAfterMove(node)
+            ? {}
+            : { areaId: this._locArea }),
           // Re-parenting moves the whole subtree; sending it with the rename
           // keeps the edit to a single round trip.
           ...(node && (node.parent_id ?? null) !== this._locParent ? { newParentId: this._locParent } : {}),
@@ -326,8 +342,14 @@ export class HVOrganizeLocations extends LitElement {
     const areas = this.st?.areasCache?.areas ?? AREAS_NOT_LOADED;
     // A nested location inherits from its tree's root; a top-level one has no area.
     const areaDefaultLabel = parent ? t('hv.organize.areaInherit') : t('hv.term.noArea');
+    const locations = this.st?.locationsFlatCache ?? [];
+    const inheritsAfterMove = this._inheritsAfterMove(node);
+    const selectedArea = inheritsAfterMove ? null : this._locArea;
+    // The old root's own area is not an override: the backend treats it as unchanged.
+    const formerArea = parent && node?.parent_id === null ? (node.area_id ?? null) : null;
+    const destinationArea = areaNameById(areas, effectiveAreaIdForLocation(locations, this._locParent));
     const preview = areaChangePreview(
-      this.st?.locationsFlatCache ?? [],
+      locations,
       { id: nodeId === 'new' ? null : nodeId, parentId: this._locParent },
       this._locArea,
     );
@@ -361,24 +383,35 @@ export class HVOrganizeLocations extends LitElement {
                         this._locArea = (e.target as HTMLSelectElement).value || null;
                       }}
                     >
-                      <option value="" ?selected=${!this._locArea}>${areaDefaultLabel}</option>
+                      <option value="" ?selected=${!selectedArea}>${areaDefaultLabel}</option>
                       ${areas.map(
                         (a) =>
-                          html`<option value=${a.id} ?selected=${this._locArea === a.id}>${a.name}</option>`,
+                          html`<option value=${a.id} ?selected=${selectedArea === a.id} ?disabled=${formerArea === a.id}>
+                            ${a.name}
+                          </option>`,
                       )}
                       ${
                         // An area Home Assistant no longer has is still this location's;
                         // without its own option the select would read the first one.
-                        this._locArea && !areas.some((a) => a.id === this._locArea)
-                          ? html`<option value=${this._locArea} selected>
-                              ${areaNameById(areas, this._locArea)}
+                        selectedArea && !areas.some((a) => a.id === selectedArea)
+                          ? html`<option value=${selectedArea} selected>
+                              ${areaNameById(areas, selectedArea)}
                             </option>`
                           : null
                       }
                     </select>
                     ${selectChevron()}
                   </span>
-                  ${this._renderAreaPreview(preview)}
+                  ${
+                    inheritsAfterMove
+                      ? html`<span class="note" data-testid="location-area-preview"
+                        >${t(destinationArea ? 'hv.organize.areaMoveInherit' : 'hv.organize.areaMoveNoArea', {
+                          from: areaNameById(areas, formerArea) ?? '',
+                          to: destinationArea ?? '',
+                        })}</span
+                      >`
+                      : this._renderAreaPreview(preview)
+                  }
                 </div>`
               : null
           }

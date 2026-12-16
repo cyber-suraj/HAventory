@@ -401,6 +401,54 @@ describe('hv-organize-locations: locations', () => {
       expect(calls[0]?.changes.newParentId).toBe('attic');
     });
 
+    it('previews a root giving up its area without overwriting the destination area', async () => {
+      const { el, sr, store } = await editLocation('garage', {
+        locations: [...locations, loc('kitchen', 'Kitchen shelf', null, 'area-kitchen')],
+      });
+      const calls = recordUpdates(store);
+      const area = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
+      expect(area.value).toBe('area-garage');
+
+      await pickParent(el, sr, '[data-testid="tree-row"][data-id="kitchen"]');
+
+      expect(area.value).toBe('');
+      expect(area.selectedOptions[0]?.textContent?.trim()).toBe('Inherit from location tree');
+      const note = q(sr, '[data-testid="location-area-preview"]')?.textContent;
+      expect(note).toContain('Garage area');
+      expect(note).toContain('Kitchen');
+
+      (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
+      await settle(el);
+
+      expect(calls[0]?.changes).toEqual({ name: 'Garage', newParentId: 'kitchen' });
+    });
+
+    it('previews a destination with no area and keeps an explicit new area choice', async () => {
+      const office = { id: 'area-office', name: 'Office' };
+      const { el, sr, store } = await editLocation('garage', {
+        locations: [...locations, loc('attic', 'Attic')],
+        areas: [...AREAS, office],
+      });
+      const calls = recordUpdates(store);
+
+      await pickParent(el, sr, '[data-testid="tree-row"][data-id="attic"]');
+
+      const preview = () => q(sr, '[data-testid="location-area-preview"]')?.textContent;
+      expect(preview()).toContain('The new location tree has no area.');
+      const select = q(sr, '[data-testid="location-area"]') as HTMLSelectElement;
+      select.value = office.id;
+      select.dispatchEvent(new Event('change'));
+      await settle(el);
+      expect(select.value).toBe(office.id);
+      expect(preview()).toContain('the whole Attic tree');
+      expect(preview()).toContain('Office');
+
+      (q(sr, '[data-testid="location-save"]') as HTMLButtonElement).click();
+      await settle(el);
+
+      expect(calls[0]?.changes).toEqual({ name: 'Garage', newParentId: 'attic', areaId: office.id });
+    });
+
     it('sends an explicit null when the location is moved to the top level', async () => {
       const { el, sr, calls } = await editShelfA();
       await pickParent(el, sr, '[data-testid="tree-all"]');

@@ -817,6 +817,8 @@ export const en = {
   'hv.organize.areaAssignOne': 'Assigns {chip} to this location.',
   'hv.organize.areaClearTree': 'Removes the area from the whole {root} tree, {size}.',
   'hv.organize.areaClearOne': 'Removes the area from this location.',
+  'hv.organize.areaMoveInherit': 'Leaves {from} and inherits {to} from its new location tree.',
+  'hv.organize.areaMoveNoArea': 'Leaves {from}. The new location tree has no area.',
   'hv.organize.areaInherited': 'Inherits {chip} from its location tree.',
   'hv.organize.mergeEffect':
     '{contents} move to "{target}", then "{source}" is deleted. Items in sub-locations stay where they are; their paths just change.',
